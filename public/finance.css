@@ -34,7 +34,12 @@
 .fin-account-name small { font-weight: 400; color: var(--text-secondary, #9aa4b2); }
 .fin-account-balance { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fin-fold { margin: 0 0 10px; border: 1px solid var(--border, #1f2937); border-radius: 14px; padding: 0 14px; }
-.fin-fold > summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.fin-fold > summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; cursor: pointer; list-style: none; }
+.fin-fold > summary::-webkit-details-marker { display: none; }
+/* A fold says it opens (UI note #159: "Set a monthly budget" read as a heading): a chevron that turns when open. */
+.fin-fold > summary::after { content: ""; flex: none; margin-left: auto; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .2s; opacity: .7; }
+.fin-fold[open] > summary::after { transform: rotate(-135deg); }
+html[data-ov-motion="off"] .fin-fold > summary::after { transition: none; }
 .fin-form { display: grid; gap: 10px; padding-bottom: 12px; }
 .fin-row { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .fin-field { display: grid; gap: 6px; font-weight: 600; min-width: 0; }
@@ -53,7 +58,11 @@
 .fin-check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .fin-check input { width: 20px; height: 20px; accent-color: var(--danger, #b91c1c); }
 .fin-monthnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 10px; font-size: 14px; }
-.fin-monthnav a { color: var(--text-secondary, #9aa4b2); min-height: 44px; display: inline-flex; align-items: center; }
+.fin-monthnav a { color: var(--text-secondary, #9aa4b2); min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 4px; white-space: nowrap; }
+/* Drawn chevrons on the month links (UI note #159), never a text arrow. */
+.fin-monthnav .fin-prev::before, .fin-monthnav .fin-next::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 0 2px 2px; }
+.fin-monthnav .fin-prev::before { transform: rotate(45deg); }
+.fin-monthnav .fin-next::after { transform: rotate(-135deg); }
 .fin-txn { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 12px;
     border: 1px solid var(--border, #1f2937); }
 .fin-txn-date { color: var(--text-secondary, #9aa4b2); font-size: 13px; font-variant-numeric: tabular-nums; padding-top: 2px; }

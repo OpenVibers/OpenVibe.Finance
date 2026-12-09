@@ -367,6 +367,9 @@ ${txns.length ? [...groups.values()].map((list) => `<ul class="fin-txns">${list.
 <p><button class="fin-btn fin-btn--danger" type="submit">Remove account</button></p></form></details>` });
 }
 
+// "Nov 2026" for the month links (UI note #159, 12-08: three long month names, the middle one the h1 again, wrapped on a phone).
+const monthShort = (ym) => String(monthName(ym)).replace(/^([A-Za-z]{3})[A-Za-z]*/, '$1');
+
 function monthPage({ m, budgets = [], o = {} }) {
     const limit = new Map(budgets.map((b) => [b.category, b.monthly_cents]));
     const spentBy = new Map(m.by_category.filter((c) => c.out_cents > 0).map((c) => [c.category, c]));
@@ -395,7 +398,7 @@ function monthPage({ m, budgets = [], o = {} }) {
         title: `${monthName(m.month)}`, path: '/month', body: `
 <header class="fin-head"><p class="fin-crumb"><a href="/">Your money</a></p><h1>${esc(monthName(m.month))}</h1></header>
 ${notice(o)}
-<nav class="fin-monthnav" aria-label="Month"><a href="/month?m=${shiftMonth(m.month, -1)}">${esc(monthName(shiftMonth(m.month, -1)))}</a><b>${esc(monthName(m.month))}</b><a href="/month?m=${shiftMonth(m.month, 1)}">${esc(monthName(shiftMonth(m.month, 1)))}</a></nav>
+<nav class="fin-monthnav" aria-label="Other months"><a class="fin-prev" rel="prev" href="/month?m=${shiftMonth(m.month, -1)}" aria-label="Previous month, ${esc(monthName(shiftMonth(m.month, -1)))}">${esc(monthShort(shiftMonth(m.month, -1)))}</a><a class="fin-next" rel="next" href="/month?m=${shiftMonth(m.month, 1)}" aria-label="Next month, ${esc(monthName(shiftMonth(m.month, 1)))}">${esc(monthShort(shiftMonth(m.month, 1)))}</a></nav>
 <div class="fin-sums"><p><span>In</span><b class="fin-in">${esc(money(m.income_cents))}</b></p><p><span>Out</span><b class="fin-out">${esc(money(m.spent_cents))}</b></p>
 <p><span>Left</span><b class="${m.income_cents - m.spent_cents < 0 ? 'is-neg' : ''}">${esc(money(m.income_cents - m.spent_cents))}</b></p></div>
 ${withBudget.length ? `<section class="fin-sec"><h2>Budgets</h2><p class="fin-budget-sum">${esc(money(usedOfBudgets))} of ${esc(money(budgeted))} spent</p>
