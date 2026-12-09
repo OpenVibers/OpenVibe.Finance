@@ -72,6 +72,9 @@ assert.ok(found.indexOf(sub) < found.indexOf(rent) === (sub.next_on < rent.next_
         assert.strictEqual(api.recurring[0].key, undefined, 'the internal key stays inside');
         const other = await fetch(`${base}/api/v1/recurring`, { headers: { 'x-test-user': 'usr_01JCZ3NDEKTSV4RRFFQ69G5FAX' } }).then((r) => r.json());
         assert.deepStrictEqual(other.recurring, [], 'nobody sees another person\'s');
+        // UI note #160 (12-08): with nothing found, the empty state says where transactions come from, with the link.
+        const empty = await fetch(`${base}/bills`, { headers: { 'x-test-user': 'usr_01JCZ3NDEKTSV4RRFFQ69G5FAX' } }).then((r) => r.text());
+        assert.match(empty, /None found yet\. A few months of transactions show them: <a href="\/">add or import transactions<\/a>/);
         assert.ok(today, 'today');
     } finally {
         server.close();

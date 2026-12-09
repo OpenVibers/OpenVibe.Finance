@@ -125,7 +125,7 @@ ${out.length ? `<p class="fin-total">About ${esc(money(monthly))} a month</p>` :
 ${notice(o)}
 <p class="fin-note">Found in your own transactions: the same payee and a similar amount, at a steady rhythm, at least three times. Nothing here is stored or sent anywhere.</p>
 ${soon.length ? `<section class="fin-sec"><h2>The next 31 days</h2><ul class="fin-bills">${soon.map(row).join('')}</ul></section>` : ''}
-<section class="fin-sec"><h2>Bills and subscriptions</h2>${out.length ? `<ul class="fin-bills">${out.map(row).join('')}</ul>` : '<p class="fin-empty">None found yet. A few months of transactions show them.</p>'}</section>
+<section class="fin-sec"><h2>Bills and subscriptions</h2>${out.length ? `<ul class="fin-bills">${out.map(row).join('')}</ul>` : '<p class="fin-empty">None found yet. A few months of transactions show them: <a href="/">add or import transactions</a> on an account (type them in, or your bank\'s CSV, OFX, QFX or PDF statement).</p>'}</section>
 ${income.length ? `<section class="fin-sec"><h2>Money that comes in regularly</h2><ul class="fin-bills">${income.map(row).join('')}</ul></section>` : ''}` });
 }
 
@@ -256,7 +256,7 @@ ${plan.now.map((p, i) => `<tr><td>${esc(shortMonth(p.month))}</td><td class="${p
 </tbody></table></div></details></div>`;
     }
     const base = average.months.length ? `<p class="fin-sub">Your average month (${esc(average.months.length === 1 ? monthName(average.months[0]) : `${shortMonth(average.months[0])} to ${shortMonth(average.months[average.months.length - 1])}`)}): ${esc(money(average.income_cents))} in, ${esc(money(average.spending_cents))} out, <b>${esc(money(average.income_cents - average.spending_cents))}</b> left over. ${esc(money(spendable_cents))} to spend now.</p>`
-        : '<p class="fin-empty">A month or two of transactions (the months before this one) shows what is ahead.</p>';
+        : '<p class="fin-empty">A month or two of transactions (the months before this one) shows what is ahead: <a href="/">add or import transactions</a> on an account.</p>';
     return page({
         title: 'Net worth and what if', path: '/ahead', body: `
 <header class="fin-head"><p class="fin-crumb"><a href="/">Your money</a></p><h1>Net worth and what if</h1></header>
