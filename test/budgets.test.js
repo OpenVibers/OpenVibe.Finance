@@ -48,6 +48,9 @@ const BO = 'usr_01JCZ3NDEKTSV4RRFFQ69G5FAX';
         assert.match(html, /\$280\.00 left/, 'Groceries: $120 of $400');
         assert.match(html, /\$50\.00 left/, 'Health: nothing spent yet, still shown');
         assert.match(html, /\$450\.00 of \$750\.00 spent/, '$330 + $120 + $0, the overspend counted');
+        // UI note #159 (12-08): one month title (the h1); the links are the months either side, short, with a name for readers.
+        assert.match(html, /<a class="fin-prev" rel="prev" href="\/month\?m=2026-10" aria-label="Previous month, October 2026">Oct 2026<\/a><a class="fin-next" rel="next" href="\/month\?m=2026-12" aria-label="Next month, December 2026">Dec 2026<\/a>/);
+        assert.ok(!html.includes('<b>November 2026</b>'), 'the month is said once');
         assert.match(html, /class="is-over"/);
 
         r = await post('/budgets', { category: 'Eating out', amount: '400', back: '2026-11' });
