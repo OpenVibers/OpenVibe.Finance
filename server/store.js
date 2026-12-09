@@ -301,6 +301,13 @@ function createStore({ db, vault }) {
         if (!n) fail(404, 'finance.goal.not_found', 'No such goal of yours.');
     }
 
+    /** One account, with its transactions and imports (12-08 walk: only "Delete everything" removed anything). */
+    async function removeAccount(owner, id) {
+        own(owner);
+        const n = await db.exec('DELETE FROM finance_accounts WHERE id = $1 AND owner = $2', [String(id || ''), owner]);
+        if (!n) fail(404, 'finance.account.not_found', 'No such account of yours.');
+    }
+
     async function removeGoal(owner, id) {
         own(owner);
         await db.exec('DELETE FROM finance_goals WHERE id = $1 AND owner = $2', [String(id || ''), owner]);
@@ -357,7 +364,7 @@ function createStore({ db, vault }) {
         });
     }
 
-    return { recent, accounts, account, addAccount, transactions, addTransaction, setCategory, removeTransaction, importRows, month, rules, addRule, removeRule, applyRules, budgets, setBudget, goals, addGoal, setGoalSaved, removeGoal, setDebt, ahead, exportAll, removeAll };
+    return { recent, accounts, account, addAccount, removeAccount, transactions, addTransaction, setCategory, removeTransaction, importRows, month, rules, addRule, removeRule, applyRules, budgets, setBudget, goals, addGoal, setGoalSaved, removeGoal, setDebt, ahead, exportAll, removeAll };
 }
 
 module.exports = { createStore, FinanceError, KINDS, CATEGORIES, matchable };

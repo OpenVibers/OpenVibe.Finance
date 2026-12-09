@@ -124,6 +124,8 @@ function createApp({ db, vault, auth, mcpAuth = null, baseUrl = 'https://openvib
         if (q.added) return 'Added.';
         if (q.removed) return 'Rule removed. What it categorised stays as it is.';
         if (q.deleted) return 'Everything is deleted.';
+        if (q.gone) return 'Account removed, with its transactions.';
+        if (q.unsure) return 'Tick the box to say you are sure.';
         return '';
     };
     /** A typed amount and its direction → signed cents, or null. */
@@ -320,6 +322,11 @@ function createApp({ db, vault, auth, mcpAuth = null, baseUrl = 'https://openvib
         res.redirect(303, '/goals?goal=1');
     }));
     app.post('/goals/:id/saved', ...writer(async (me, req, res) => { await store.setGoalSaved(me, req.params.id, cents(req.body.saved, 'Saved so far')); res.redirect(303, '/goals'); }));
+    app.post('/accounts/:id/delete', ...writer(async (me, req, res) => {
+        if (req.body.sure !== 'yes') return res.redirect(303, `/accounts/${encodeURIComponent(req.params.id)}?unsure=1`);
+        await store.removeAccount(me, req.params.id);
+        res.redirect(303, '/?gone=1');
+    }));
     app.post('/goals/:id/delete', ...writer(async (me, req, res) => { await store.removeGoal(me, req.params.id); res.redirect(303, '/goals'); }));
     app.post('/accounts/:id/debt', ...writer(async (me, req, res) => {
         const aprText = String(req.body.apr || '').trim(), payText = String(req.body.payment || '').trim();

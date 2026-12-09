@@ -74,6 +74,23 @@ assert.strictEqual(perMonth({ target_cents: 600000, have_cents: 0, target_on: '2
         assert.strictEqual(ex.accounts.find((a) => a.id === visa.id).apr_bps, 2499);
         await post(`/goals/${goals[1].id}/delete`, {});
         assert.strictEqual((await store.goals(ADA)).length, 1);
+
+        // 12-08 walk: one account can be removed on its own (before, only "Delete everything" removed anything).
+        await store.addTransaction(ADA, savings.id, { posted_on: '2026-11-10', amount_cents: 2500, payee: 'Interest' });
+        const page = await fetch(`${base}/accounts/${savings.id}`, { headers: { 'x-test-user': ADA } }).then((x) => x.text());
+        assert.match(page, /<summary>Remove this account<\/summary>/);
+        r = await post(`/accounts/${savings.id}/delete`, {});
+        assert.strictEqual(r.location, `/accounts/${savings.id}?unsure=1`, 'the box must be ticked');
+        r = await post(`/accounts/${savings.id}/delete`, { sure: 'yes' }, 'cross-site');
+        assert.strictEqual(r.status, 403, 'only from openvibe.finance itself');
+        r = await post(`/accounts/${savings.id}/delete`, { sure: 'yes' });
+        assert.strictEqual(r.location, '/?gone=1');
+        assert.deepStrictEqual((await store.accounts(ADA)).map((a) => a.name).sort(), ['Checking', 'Visa']);
+        assert.strictEqual(Number(await db.value('SELECT count(*) FROM finance_transactions WHERE account_id = $1', [savings.id])), 0, 'its transactions went with it');
+        const kept = (await store.goals(ADA))[0];
+        assert.strictEqual(kept.name, 'Emergency fund', 'the goal that tracked it stays');
+        r = await post(`/accounts/${savings.id}/delete`, { sure: 'yes' });
+        assert.strictEqual(r.status, 404, 'gone already');
         await store.removeAll(ADA);
         assert.strictEqual(Number(await db.value('SELECT count(*) FROM finance_goals WHERE owner = $1', [ADA])), 0);
     } finally {

@@ -355,7 +355,11 @@ ${notice(o)}${cats}
 </div>
 <nav class="fin-monthnav" aria-label="Month"><a href="/accounts/${esc(account.id)}?m=${shiftMonth(month, -1)}">${esc(monthName(shiftMonth(month, -1)))}</a>
 <b>${esc(monthName(month))}</b><a href="/accounts/${esc(account.id)}?m=${shiftMonth(month, 1)}">${esc(monthName(shiftMonth(month, 1)))}</a></nav>
-${txns.length ? [...groups.values()].map((list) => `<ul class="fin-txns">${list.map(row).join('')}</ul>`).join('') : `<p class="fin-empty">Nothing in ${esc(monthName(month))}. Add a transaction, or import your bank's export.</p>`}` });
+${txns.length ? [...groups.values()].map((list) => `<ul class="fin-txns">${list.map(row).join('')}</ul>`).join('') : `<p class="fin-empty">Nothing in ${esc(monthName(month))}. Add a transaction, or import your bank's export.</p>`}
+<details class="fin-fold fin-remove"><summary>Remove this account</summary>
+<form method="post" action="/accounts/${esc(account.id)}/delete" class="fin-form"><p class="fin-note">${esc(account.name)} goes for good, with every transaction and import in it. A goal that tracked it keeps its amount. There is no undo.</p>
+<label class="fin-check"><input type="checkbox" name="sure" value="yes" required><span>Yes, remove ${esc(account.name)}</span></label>
+<p><button class="fin-btn fin-btn--danger" type="submit">Remove account</button></p></form></details>` });
 }
 
 function monthPage({ m, budgets = [], o = {} }) {
