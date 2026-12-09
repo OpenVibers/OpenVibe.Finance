@@ -38,7 +38,12 @@ const KIND_WORDS = { checking: 'Checking', savings: 'Savings', credit: 'Credit c
 function page({ title, body, path = '/', description = 'Your money, your rules, your data: accounts, imports and a monthly picture, private to you.', robots = 'noindex, nofollow' }) {
     return shell.page({
         name: 'OpenVibe.Finance', siteName: 'OpenVibe.Finance', title, description, canonical: `${SITE}${path}`, robots,
-        navbar: { service: 'finance', apiBase: 'https://openvibe.network', links: [{ label: 'Money', href: '/' }, { label: 'This month', href: '/month' }, { label: 'Recurring', href: '/bills' }, { label: 'Goals', href: '/goals' }, { label: 'What if', href: '/ahead' }] },
+        navbar: { service: 'finance', apiBase: 'https://openvibe.network',
+            // Sign in, out and the session through this site's own /auth (openvibe-sdk/sso), like Trade, Deals and Food:
+            // without loginUrl the navbar sent people to Network's /login, which came back still saying "Sign in" (12-08).
+            silentLogin: 'https://openvibe.finance/auth/login?silent=1&next={url}', sessionUrl: '/auth/me',
+            loginUrl: '/auth/login?next={path}', logoutUrl: '/auth/logout?next={path}',
+            links: [{ label: 'Money', href: '/' }, { label: 'This month', href: '/month' }, { label: 'Recurring', href: '/bills' }, { label: 'Goals', href: '/goals' }, { label: 'What if', href: '/ahead' }] },
         footer: { service: 'finance', variant: 'full', mount: '#ov-footer' },
         head: `<link rel="stylesheet" href="${serve.url('kit.css')}"><link rel="stylesheet" href="${asset('finance.css')}"><script src="${asset('finance.js')}" defer></script>`,
         body: `<div id="navbar-mount"></div><main id="main" class="ovk-page fin">${body}</main>`,

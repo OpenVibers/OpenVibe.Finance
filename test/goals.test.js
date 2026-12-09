@@ -62,6 +62,8 @@ assert.strictEqual(perMonth({ target_cents: 600000, have_cents: 0, target_on: '2
 
         const html = await fetch(`${base}/goals`, { headers: { 'x-test-user': ADA } }).then((x) => x.text());
         assert.match(html, /\$1,200\.00 of \$6,000\.00/);
+        // 12-08: the navbar's Sign in went to Network's /login and came back still signed out; it uses /auth here now.
+        for (const k of ['"loginUrl":"/auth/login?next={path}"', '"logoutUrl":"/auth/logout?next={path}"', '"sessionUrl":"/auth/me"']) assert.ok(html.includes(k), `the navbar is told ${k}`);
         assert.match(html, /\$400\.00 a month reaches it by November 2027/, '$4,800 left over 12 months');
         assert.match(html, /Tracks <a href="\/accounts\//);
         assert.match(html, /\$5,000\.00 owed/);
