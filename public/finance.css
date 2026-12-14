@@ -10,7 +10,7 @@
 .fin-promises { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 10px; max-width: 62ch; }
 .fin-promises li { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border, #1f2937); line-height: 1.5; }
 .fin-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 12px;
-    border: 1px solid var(--border, #1f2937); background: var(--surface, transparent); color: var(--text, #e8ecf3); font: inherit; font-weight: 600;
+    border: 1px solid var(--border, #1f2937); background: var(--bg-card, transparent); color: var(--text-primary, #e8ecf3); font: inherit; font-weight: 600;
     text-decoration: none; cursor: pointer; transition: transform .12s ease, filter .12s ease; }
 .fin-btn--primary { background: var(--accent, #5b8cff); border-color: transparent; color: var(--on-accent, var(--accent-contrast, #fff)); }
 .fin-btn--danger { border-color: var(--danger, #b91c1c); color: var(--danger, #fca5a5); }
@@ -22,8 +22,8 @@
 .fin-month-link { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; padding: 12px 14px; border-radius: 14px;
     border: 1px solid var(--border, #1f2937); color: inherit; text-decoration: none; }
 .fin-month-link > span:first-child { font-weight: 700; flex: 1 1 100%; }
-.fin-in { color: var(--success, #22c55e); font-variant-numeric: tabular-nums; }
-.fin-out { color: var(--text, #e8ecf3); font-variant-numeric: tabular-nums; }
+.fin-in { color: var(--success-text, var(--success, #22c55e)); font-variant-numeric: tabular-nums; }
+.fin-out { color: var(--text-primary, #e8ecf3); font-variant-numeric: tabular-nums; }
 .is-neg { color: var(--danger, #f87171); }
 .fin-accounts, .fin-txns, .fin-bars { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; }
 .fin-account { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: 10px 14px; border-radius: 14px;
@@ -70,7 +70,7 @@ html[data-ov-motion="off"] .fin-fold > summary::after { transition: none; }
 .fin-txn-what b, .fin-txn-what small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fin-txn-what small { color: var(--text-secondary, #9aa4b2); }
 .fin-txn-amount { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.fin-txn-amount.is-pos { color: var(--success, #22c55e); }
+.fin-txn-amount.is-pos { color: var(--success-text, var(--success, #22c55e)); }
 .fin-cat { display: flex; gap: 6px; align-items: center; }
 .fin-cat input { min-height: 36px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--border, #1f2937); background: transparent; color: inherit;
     font: inherit; font-size: 13px; min-width: 0; flex: 1 1 auto; max-width: 220px; }
@@ -134,7 +134,7 @@ html[data-ov-motion="off"] .fin-btn:active, html[data-ov-motion="off"] .fin-acco
 .fin-mini--quiet { border-color: transparent; }
 .fin-saved { display: flex; align-items: center; gap: 8px; color: var(--text-secondary, #9aa4b2); font-size: 14px; }
 .fin-saved input { width: 7.5em; font-variant-numeric: tabular-nums; }
-.fin-goal-tip { margin: 0; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--success, #22c55e) 10%, transparent); color: var(--text, #e8ecf3); font-size: 14px; line-height: 1.45; }
+.fin-goal-tip { margin: 0; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--success, #22c55e) 10%, transparent); color: var(--text-primary, #e8ecf3); font-size: 14px; line-height: 1.45; }
 .fin-fold--quiet { margin: 0; border: 0; padding: 0; background: none; }
 .fin-fold--quiet > summary { min-height: 44px; display: flex; align-items: center; padding: 0; font-weight: 500; color: var(--text-secondary, #9aa4b2); font-size: 14px; }
 .fin-debt { align-items: end; }
@@ -142,7 +142,7 @@ html[data-ov-motion="off"] .fin-btn:active, html[data-ov-motion="off"] .fin-acco
 /* Net worth and what if (v0.7): the big number, the charts (drawn in from the left, per the motion setting). */
 .fin-big { margin: 0; font-size: clamp(1.8rem, 1.4rem + 1.6vw, 2.4rem); font-weight: 750; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .fin-sub { margin: 4px 0 10px; color: var(--text-secondary, #9aa4b2); line-height: 1.5; }
-.fin-sub b { color: var(--text, #e8ecf3); }
+.fin-sub b { color: var(--text-primary, #e8ecf3); }
 .fin-chart { display: block; width: 100%; height: 150px; margin: 12px 0 4px; overflow: visible; animation: fin-reveal .8s cubic-bezier(.2, .7, .2, 1) both; }
 html[data-ov-motion="calm"] .fin-chart { animation-duration: .35s; }
 html[data-ov-motion="off"] .fin-chart { animation: none; }
@@ -160,8 +160,8 @@ html[data-ov-motion="off"] .fin-chart { animation: none; }
 html[data-ov-motion="off"] .fin-result { animation: none; }
 @keyframes fin-rise { from { opacity: 0; transform: translateY(calc(8px * var(--ov-move, 1))); } to { opacity: 1; transform: none; } }
 .fin-verdict { margin: 0 0 6px; font-size: 1.05rem; line-height: 1.5; }
-.fin-verdict.is-yes b { color: var(--success, #22c55e); }
-.fin-verdict.is-no { color: var(--text, #e8ecf3); }
+.fin-verdict.is-yes b { color: var(--success-text, var(--success, #22c55e)); }
+.fin-verdict.is-no { color: var(--text-primary, #e8ecf3); }
 .fin-verdict.is-no::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--danger, #f87171); vertical-align: middle; }
 .fin-ask { display: grid; gap: 12px; }
 .fin-askset { margin: 0; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border, #1f2937); display: grid; gap: 10px; min-width: 0; }
@@ -208,6 +208,6 @@ html[data-ov-motion="off"] .fin-pick input, html[data-ov-motion="off"] .fin-pick
 .fin-receipt-btn { position: relative; }
 .fin-receipt-said { color: var(--text-secondary, #9aa4b2); font-size: 14px; }
 .fin-receipt.is-busy .fin-receipt-btn { opacity: .6; pointer-events: none; }
-.fin-receipt.is-busy .fin-receipt-said { color: var(--text, #e8ecf3); animation: fin-pulse 1.2s ease-in-out infinite; }
+.fin-receipt.is-busy .fin-receipt-said { color: var(--text-primary, #e8ecf3); animation: fin-pulse 1.2s ease-in-out infinite; }
 html[data-ov-motion="off"] .fin-receipt.is-busy .fin-receipt-said { animation: none; }
 @keyframes fin-pulse { 50% { opacity: .55; } }
