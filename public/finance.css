@@ -13,9 +13,9 @@
     border: 1px solid var(--border, #1f2937); background: var(--bg-card, transparent); color: var(--text-primary, #e8ecf3); font: inherit; font-weight: 600;
     text-decoration: none; cursor: pointer; transition: transform .12s ease, filter .12s ease; }
 .fin-btn--primary { background: var(--accent, #5b8cff); border-color: transparent; color: var(--on-accent, var(--accent-contrast, #fff)); }
-.fin-btn--danger { border-color: var(--danger, #b91c1c); color: var(--danger, #fca5a5); }
+.fin-btn--danger { border-color: var(--danger, #b91c1c); color: var(--danger-text, var(--danger, #fca5a5)); }
 .fin-btn:active { transform: scale(.97); }
-.fin-error { padding: 10px 14px; border-radius: 12px; border: 1px solid var(--danger, #b91c1c); color: var(--danger, #fca5a5); }
+.fin-error { padding: 10px 14px; border-radius: 12px; border: 1px solid var(--danger, #b91c1c); color: var(--danger-text, var(--danger, #fca5a5)); }
 .fin-said { padding: 10px 14px; border-radius: 12px; background: var(--accent-soft, rgba(91, 140, 255, .12)); }
 .fin-empty, .fin-note { color: var(--text-secondary, #9aa4b2); line-height: 1.5; }
 .fin-month-card { margin: 0 0 12px; }
@@ -24,7 +24,7 @@
 .fin-month-link > span:first-child { font-weight: 700; flex: 1 1 100%; }
 .fin-in { color: var(--success-text, var(--success, #22c55e)); font-variant-numeric: tabular-nums; }
 .fin-out { color: var(--text-primary, #e8ecf3); font-variant-numeric: tabular-nums; }
-.is-neg { color: var(--danger, #f87171); }
+.is-neg { color: var(--danger-text, var(--danger, #f87171)); }
 .fin-accounts, .fin-txns, .fin-bars { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; }
 .fin-account { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: 10px 14px; border-radius: 14px;
     border: 1px solid var(--border, #1f2937); color: inherit; text-decoration: none; transition: border-color .12s ease, transform .12s ease; }
@@ -113,7 +113,7 @@ html[data-ov-motion="off"] .fin-btn:active, html[data-ov-motion="off"] .fin-acco
 .fin-bill-what span { color: var(--text-secondary, #9aa4b2); font-size: 13px; }
 .fin-bill-when { display: grid; justify-items: end; gap: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fin-bill-when small { color: var(--text-secondary, #9aa4b2); font-size: 12px; }
-.fin-bill.is-late .fin-bill-when small { color: var(--warning, #f59e0b); }
+.fin-bill.is-late .fin-bill-when small { color: var(--warning-text, var(--warning, #f59e0b)); }
 /* Budgets (v0.4): the bar's budget mark, what is left or over. */
 .fin-bar { position: relative; }
 .fin-bars li.is-over .fin-bar > span { background: var(--danger, #ef4444); }
