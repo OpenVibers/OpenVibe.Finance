@@ -407,7 +407,7 @@ ${without.length ? `<section class="fin-sec">${withBudget.length ? '<h2>Everythi
 <details class="fin-fold"><summary>${budgets.length ? 'Change a budget' : 'Set a monthly budget for a category'}</summary>
 <form class="fin-form" method="post" action="/budgets">${cats}
 <div class="fin-row"><label class="fin-field"><span>Category</span><input name="category" list="fin-cats" required maxlength="60" placeholder="Eating out" autocomplete="off"></label>
-<label class="fin-field"><span>A month</span><input name="amount" inputmode="decimal" placeholder="300.00 (empty removes it)" autocomplete="off"></label></div>
+<label class="fin-field"><span>A month</span><input name="amount" inputmode="decimal" placeholder="300.00" aria-describedby="fin-budget-remove" autocomplete="off"><small id="fin-budget-remove">Leave this blank to remove this budget.</small></label></div>
 <input type="hidden" name="back" value="${esc(m.month)}">
 <p><button class="fin-btn fin-btn--primary" type="submit">Save the budget</button></p>
 </form></details>
