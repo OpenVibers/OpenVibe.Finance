@@ -44,7 +44,8 @@ html[data-ov-motion="off"] .fin-fold > summary::after { transition: none; }
 .fin-row { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .fin-field { display: grid; gap: 6px; font-weight: 600; min-width: 0; }
 .fin-field input, .fin-field textarea { min-height: 44px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border, #1f2937);
-    background: var(--bg-input, #0f1626); color: inherit; font: inherit; font-weight: 400; min-width: 0; }
+    background: var(--bg-input, #0f1626); color: inherit; font: inherit; font-weight: 400; min-width: 0; box-sizing: border-box; width: 100%; }
+.fin-field small { color: var(--text-secondary, #9aa4b2); font-size: 13px; font-weight: 400; line-height: 1.4; }
 .fin-field textarea { resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
 .fin-field input:focus-visible, .fin-field textarea:focus-visible { outline: 2px solid var(--accent, #5b8cff); outline-offset: 1px; }
 .fin-chips { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
