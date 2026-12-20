@@ -35,8 +35,11 @@ const monthName = (m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-US
 const shiftMonth = (m, by) => { const d = new Date(`${m}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + by); return d.toISOString().slice(0, 7); };
 const KIND_WORDS = { checking: 'Checking', savings: 'Savings', credit: 'Credit card', cash: 'Cash', loan: 'Loan', investment: 'Investments', other: 'Other' };
 
-function page({ title, body, path = '/', description = 'Your money, your rules, your data: accounts, imports and a monthly picture, private to you.', robots = 'noindex, nofollow', jsonLd = undefined }) {
+const pageSeo = require('./seo');
+
+function page({ title, body, path = '/', description = 'Your money, your rules, your data: accounts, imports and a monthly picture, private to you.', robots = 'noindex, nofollow', jsonLd = undefined, agent = false }) {
     return shell.page({
+        ...(agent ? { agentLayer: true, llms: 'https://openvibe.finance/llms.txt' } : {}),
         name: 'OpenVibe.Finance', siteName: 'OpenVibe.Finance', title, description, canonical: `${SITE}${path}`, robots, jsonLd,
         navbar: { service: 'finance', apiBase: 'https://openvibe.network',
             // Sign in, out and the session through this site's own /auth (openvibe-sdk/sso), like Trade, Deals and Food:
@@ -53,8 +56,9 @@ function page({ title, body, path = '/', description = 'Your money, your rules, 
 const notice = (o) => (o.error ? `<p class="fin-error" role="alert">${esc(o.error)}</p>` : '') + (o.said ? `<p class="fin-said" role="status">${esc(o.said)}</p>` : '');
 
 function welcome() {
+    const home = pageSeo.home();
     return page({
-        title: 'Your money, your rules, your data', robots: 'index, follow', jsonLd: [require('openvibe-shared/seo').jsonLd.website({ name: 'OpenVibe.Finance', url: 'https://openvibe.finance/', description: 'Your money, your rules, your data: accounts, imports and a monthly picture, private to you.' })], body: `
+        title: pageSeo.TITLE, description: home.answer, robots: 'index, follow', jsonLd: home.jsonLd, agent: true, body: `
 <section class="fin-hero">
 <h1>Your money, your rules, your data</h1>
 <p class="fin-lede">Your accounts in one place, from your bank's download (CSV, OFX or QFX) or typed in, and a clear picture of each month. Free, with nothing to connect.</p>
