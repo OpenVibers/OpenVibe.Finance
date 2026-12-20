@@ -37,8 +37,31 @@ const agentLayer = require('openvibe-shared/agent-layer');
  */
 function prefersMarkdown(header) {
     const ranges = [];
-    for (const raw of String(header || '').split(',')) {
-        const pieces = raw.split(';').map((x) => x.trim());
+    const headerStr = String(header || '');
+    const ranges_raw = [];
+    let cur = '', inQuote = false, esc = false;
+    for (let i = 0; i < headerStr.length; i++) {
+        const ch = headerStr[i];
+        if (esc) { cur += ch; esc = false; continue; }
+        if (ch === '\\\\' && inQuote) { cur += ch; esc = true; continue; }
+        if (ch === '"') { inQuote = !inQuote; cur += ch; continue; }
+        if (ch === ',' && !inQuote) { ranges_raw.push(cur); cur = ''; continue; }
+        cur += ch;
+    }
+    if (cur.trim()) ranges_raw.push(cur);
+    for (const raw of ranges_raw) {
+        // Split media type from parameters only at ';' outside quoted strings (RFC 9110).
+        const pieces = [];
+        let cur = '', inQuote = false, esc = false;
+        for (let i = 0; i < raw.length; i++) {
+            const ch = raw[i];
+            if (esc) { cur += ch; esc = false; continue; }
+            if (ch === '\\\\' && inQuote) { cur += ch; esc = true; continue; }
+            if (ch === '"') { inQuote = !inQuote; cur += ch; continue; }
+            if (ch === ';' && !inQuote) { pieces.push(cur.trim()); cur = ''; continue; }
+            cur += ch;
+        }
+        if (cur.trim()) pieces.push(cur.trim());
         const media = (pieces.shift() || '').toLowerCase();
         const [type, subtype, extra] = media.split('/');
         if (!type || !subtype || extra !== undefined) continue;
