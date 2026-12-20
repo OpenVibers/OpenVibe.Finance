@@ -65,7 +65,7 @@ function welcome() {
 <p><a class="fin-btn fin-btn--primary" href="/auth/login?next=%2F">Sign in to start</a></p>
 </section>
 <ul class="fin-promises">
-<li><b>Private to you.</b> Payees and notes are stored encrypted under a key for your account alone. Nothing here enters search, analytics or AI training.</li>
+<li><b>Private to you.</b> Payees and notes are stored encrypted under a key for your account alone. Your accounts, transactions and notes never enter search, analytics or AI training; only this public welcome page is open to search and AI training.</li>
 <li><b>No money moves.</b> It reads and plans. It never pays, transfers or cancels anything.</li>
 <li><b>Yours to take.</b> Download everything as one file, or delete everything, any time.</li>
 </ul>` });
