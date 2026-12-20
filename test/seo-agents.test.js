@@ -66,6 +66,10 @@ const ADA = 'usr_01JCZ3NDEKTSV4RRFFQ69G5FAW';
         assert.ok(!twin.includes('rest of OpenVibe.Finance'), 'no AI-training claim over the private money pages');
         assert.ok(!twin.includes('Every page as Markdown') && !twin.includes('add `.md` to any address'), 'Markdown claim limited to the public welcome');
         assert.ok(twin.includes('https://openvibe.finance/mcp') && twin.includes('https://openvibe.services/mcp'), 'Finance MCP and the network Services MCP both named');
+        assert.ok(twin.includes('Discovery (the /.well-known/mcp.json manifest and tools/list) is public'), 'MCP copy separates public discovery from protected account data');
+        assert.ok(twin.includes("reading or changing a person's accounts needs that person's OpenVibe sign-in and permission"), 'MCP copy keeps account data behind the person');
+        assert.ok(!twin.includes('Reading is open'), 'no bare reading-is-open claim beside Finance MCP');
+        assert.ok(!/^updated:/m.test(twin), 'the Markdown twin has no date that changes at UTC midnight');
         assert.ok(twin.includes('Your accounts, transactions and notes never enter search, analytics or AI training'), 'twin carries the scoped welcome words');
 
         // Accept negotiation: media type, case and q values (specific ranges override wildcards), for GET and HEAD.
@@ -74,6 +78,11 @@ const ADA = 'usr_01JCZ3NDEKTSV4RRFFQ69G5FAW';
             ['TEXT/MARKDOWN', 'markdown'],
             ['Text/Markdown; charset=utf-8', 'markdown'],
             ['text/markdown; q=0.9, text/html; q=0.1', 'markdown'],
+            ['text/markdown; charset=utf-8; q=0, text/markdown; q=1, text/html; q=0.5', 'html'],
+            ['text/markdown; charset=utf-8; q=0, text/markdown; q=1', 'html'],
+            ['text/markdown; charset=iso-8859-1; q=1, text/html; q=0.5', 'html'],
+            ['text/markdown; charset=iso-8859-1', 'html'],
+            ['text/markdown; level=1, text/html; q=0.5', 'html'],
             ['text/html; q=0, text/markdown; q=0.5', 'markdown'],
             ['text/markdown;q=0', 'html'],
             ['text/markdown;q=0, */*', 'html'],
@@ -98,6 +107,8 @@ const ADA = 'usr_01JCZ3NDEKTSV4RRFFQ69G5FAW';
             ['TEXT/MARKDOWN;q=0.8', 'markdown'],
             ['text/markdown;q=0.1, text/html;q=0.9', 'html'],
             ['text/markdown;q=0', 'html'],
+            ['Text/Markdown; Charset=UTF-8; Q=0, text/html; q=0.2', 'html'],
+            ['text/markdown; charset=utf-8; q=0.4, text/markdown; q=1, text/html; q=0.1', 'markdown'],
         ]) {
             const res = await fetch(`${base}/`, { method: 'HEAD', headers: { Accept: accept } });
             assert.strictEqual(res.status, 200);

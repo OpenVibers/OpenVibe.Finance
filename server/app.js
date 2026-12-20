@@ -32,28 +32,54 @@ const agentLayer = require('openvibe-shared/agent-layer');
 
 /**
  * Does the Accept header prefer text/markdown over HTML? Media types and parameters are case-insensitive, q values
- * decide (q=0 refuses a type), and a specific range overrides a wildcard one (RFC 9110 §12.5.1).
+ * decide (q=0 refuses a type), parameter ranges must match the UTF-8 representation, and the most specific matching
+ * range for each type decides its quality (RFC 9110 §12.5.1) — a specific q=0 beats a bare wildcard q=1.
  */
 function prefersMarkdown(header) {
-    const quality = (wanted) => {
-        const family = wanted.split('/')[0];
-        let best = null;
-        for (const part of String(header || '').split(',')) {
-            const pieces = part.split(';');
-            const range = pieces.shift().trim().toLowerCase();
-            if (!range) continue;
-            const specificity = range === wanted ? 3 : range === `${family}/*` ? 2 : range === '*/*' ? 1 : 0;
-            if (!specificity) continue;
-            let q = 1;
-            for (const param of pieces) {
-                const m = /^\s*q\s*=\s*([0-9]*\.?[0-9]+)\s*$/i.exec(param);
-                if (m) q = Math.max(0, Math.min(1, Number(m[1])));
+    const ranges = [];
+    for (const raw of String(header || '').split(',')) {
+        const pieces = raw.split(';').map((x) => x.trim());
+        const media = (pieces.shift() || '').toLowerCase();
+        const [type, subtype, extra] = media.split('/');
+        if (!type || !subtype || extra !== undefined) continue;
+        let q = 1, qSeen = false, valid = true;
+        const params = new Map();
+        for (const piece of pieces) {
+            if (!piece) continue;
+            const eq = piece.indexOf('=');
+            if (eq < 0) continue;
+            const key = piece.slice(0, eq).trim().toLowerCase();
+            let value = piece.slice(eq + 1).trim();
+            if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1).replace(/\\(.)/g, '$1');
+            if (key === 'q') {
+                if (qSeen) continue;
+                qSeen = true;
+                if (!/^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/.test(value)) { valid = false; break; }
+                q = Number(value);
+            } else {
+                params.set(key, value.toLowerCase());
             }
-            if (!best || specificity > best.specificity || (specificity === best.specificity && q > best.q)) best = { specificity, q };
+        }
+        if (valid) ranges.push({ type, subtype, params, q });
+    }
+    const quality = (wantedType, wantedSubtype) => {
+        let best = null;
+        for (const r of ranges) {
+            const base = r.type === wantedType && r.subtype === wantedSubtype ? 3
+                : r.type === wantedType && r.subtype === '*' ? 2
+                : r.type === '*' && r.subtype === '*' ? 1 : 0;
+            if (!base) continue;
+            let matched = true;
+            for (const [key, value] of r.params) {
+                if (key !== 'charset' || value !== 'utf-8') { matched = false; break; }
+            }
+            if (!matched) continue;
+            const specificity = base * 10 + r.params.size;
+            if (!best || specificity > best.specificity || (specificity === best.specificity && r.q > best.q)) best = { specificity, q: r.q };
         }
         return best ? best.q : 0;
     };
-    return quality('text/markdown') > quality('text/html');
+    return quality('text', 'markdown') > quality('text', 'html');
 }
 
 /** The shared agent block covers every page of a site; Finance's twins are only the public welcome, not money pages. */
@@ -66,7 +92,12 @@ function scopeWelcomeTwin(twin) {
         .replace(
             '- **Every page as Markdown:** add `.md` to any address, or send `Accept: text/markdown`.',
             '- **The public welcome as Markdown:** [https://openvibe.finance/index.md](https://openvibe.finance/index.md), or send `Accept: text/markdown` to https://openvibe.finance/.'
-        );
+        )
+        .replace(
+            ". Reading is open; acting for a person needs that person's OpenVibe sign-in (one free account works on every OpenVibe site).",
+            ". Discovery (the /.well-known/mcp.json manifest and tools/list) is public; reading or changing a person's accounts needs that person's OpenVibe sign-in and permission (one free account works on every OpenVibe site)."
+        )
+        .replace(/^updated: .*\n/m, '');
 }
 
 function createApp({ db, vault, auth, mcpAuth = null, baseUrl = 'https://openvibe.finance', now = () => new Date(), readImage = receipts.ocr }) {
@@ -167,7 +198,7 @@ function createApp({ db, vault, auth, mcpAuth = null, baseUrl = 'https://openvib
         if (!explicit && !negotiated) return next();
         const home = pageSeo.home();
         const canonical = `${pageSeo.SITE_URL}/`;
-        const twin = scopeWelcomeTwin(agentLayer.markdownTwin({ html: v.welcome(), title: pageSeo.TITLE, canonical, updated: now().toISOString().slice(0, 10), agents: descriptor }));
+        const twin = scopeWelcomeTwin(agentLayer.markdownTwin({ html: v.welcome(), title: pageSeo.TITLE, canonical, agents: descriptor }));
         res.set({
             'Content-Type': 'text/markdown; charset=utf-8',
             'Cache-Control': 'private, no-store',
