@@ -89,6 +89,9 @@ const ADA = 'usr_01JCZ3NDEKTSV4RRFFQ69G5FAW';
             ['text/html;q=0.9, text/markdown;q=0.1', 'html'],
             ['text/html, text/markdown', 'html'],
             ['application/json', 'html'],
+            ['text/html;foo="a,text/markdown"', 'html'],
+            ['text/html;foo="a;text/markdown"', 'html'],
+            ['text/html;foo="\\", text/markdown, \\""', 'html'],
         ]) {
             const res = await fetch(`${base}/`, { headers: { Accept: accept } });
             assert.strictEqual(res.status, 200);
@@ -109,6 +112,9 @@ const ADA = 'usr_01JCZ3NDEKTSV4RRFFQ69G5FAW';
             ['text/markdown;q=0', 'html'],
             ['Text/Markdown; Charset=UTF-8; Q=0, text/html; q=0.2', 'html'],
             ['text/markdown; charset=utf-8; q=0.4, text/markdown; q=1, text/html; q=0.1', 'markdown'],
+            ['text/html;foo="a,text/markdown"', 'html'],
+            ['text/html;foo="a;text/markdown"', 'html'],
+            ['text/html;foo="\\", text/markdown, \\""', 'html'],
         ]) {
             const res = await fetch(`${base}/`, { method: 'HEAD', headers: { Accept: accept } });
             assert.strictEqual(res.status, 200);

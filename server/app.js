@@ -43,7 +43,7 @@ function prefersMarkdown(header) {
     for (let i = 0; i < headerStr.length; i++) {
         const ch = headerStr[i];
         if (esc) { cur += ch; esc = false; continue; }
-        if (ch === '\\\\' && inQuote) { cur += ch; esc = true; continue; }
+        if (ch === '\\' && inQuote) { cur += ch; esc = true; continue; }
         if (ch === '"') { inQuote = !inQuote; cur += ch; continue; }
         if (ch === ',' && !inQuote) { ranges_raw.push(cur); cur = ''; continue; }
         cur += ch;
@@ -56,7 +56,7 @@ function prefersMarkdown(header) {
         for (let i = 0; i < raw.length; i++) {
             const ch = raw[i];
             if (esc) { cur += ch; esc = false; continue; }
-            if (ch === '\\\\' && inQuote) { cur += ch; esc = true; continue; }
+            if (ch === '\\' && inQuote) { cur += ch; esc = true; continue; }
             if (ch === '"') { inQuote = !inQuote; cur += ch; continue; }
             if (ch === ';' && !inQuote) { pieces.push(cur.trim()); cur = ''; continue; }
             cur += ch;
