@@ -26,6 +26,102 @@ const { pdfText } = require('./pdf');
 const { readStatement } = require('./statement');
 const receipts = require('./receipt');
 const v = require('./views');
+const pageSeo = require('./seo');
+const descriptor = require('./agent-descriptor');
+const agentLayer = require('openvibe-shared/agent-layer');
+
+/**
+ * Does the Accept header prefer text/markdown over HTML? Media types and parameters are case-insensitive, q values
+ * decide (q=0 refuses a type), parameter ranges must match the UTF-8 representation, and the most specific matching
+ * range for each type decides its quality (RFC 9110 §12.5.1) — a specific q=0 beats a bare wildcard q=1.
+ */
+function prefersMarkdown(header) {
+    const ranges = [];
+    const headerStr = String(header || '');
+    const ranges_raw = [];
+    let cur = '', inQuote = false, esc = false;
+    for (let i = 0; i < headerStr.length; i++) {
+        const ch = headerStr[i];
+        if (esc) { cur += ch; esc = false; continue; }
+        if (ch === '\\' && inQuote) { cur += ch; esc = true; continue; }
+        if (ch === '"') { inQuote = !inQuote; cur += ch; continue; }
+        if (ch === ',' && !inQuote) { ranges_raw.push(cur); cur = ''; continue; }
+        cur += ch;
+    }
+    if (cur.trim()) ranges_raw.push(cur);
+    for (const raw of ranges_raw) {
+        // Split media type from parameters only at ';' outside quoted strings (RFC 9110).
+        const pieces = [];
+        let cur = '', inQuote = false, esc = false;
+        for (let i = 0; i < raw.length; i++) {
+            const ch = raw[i];
+            if (esc) { cur += ch; esc = false; continue; }
+            if (ch === '\\' && inQuote) { cur += ch; esc = true; continue; }
+            if (ch === '"') { inQuote = !inQuote; cur += ch; continue; }
+            if (ch === ';' && !inQuote) { pieces.push(cur.trim()); cur = ''; continue; }
+            cur += ch;
+        }
+        if (cur.trim()) pieces.push(cur.trim());
+        const media = (pieces.shift() || '').toLowerCase();
+        const [type, subtype, extra] = media.split('/');
+        if (!type || !subtype || extra !== undefined) continue;
+        let q = 1, qSeen = false, valid = true;
+        const params = new Map();
+        for (const piece of pieces) {
+            if (!piece) continue;
+            const eq = piece.indexOf('=');
+            if (eq < 0) continue;
+            const key = piece.slice(0, eq).trim().toLowerCase();
+            let value = piece.slice(eq + 1).trim();
+            if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1).replace(/\\(.)/g, '$1');
+            if (key === 'q') {
+                if (qSeen) continue;
+                qSeen = true;
+                if (!/^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/.test(value)) { valid = false; break; }
+                q = Number(value);
+            } else {
+                params.set(key, value.toLowerCase());
+            }
+        }
+        if (valid) ranges.push({ type, subtype, params, q });
+    }
+    const quality = (wantedType, wantedSubtype) => {
+        let best = null;
+        for (const r of ranges) {
+            const base = r.type === wantedType && r.subtype === wantedSubtype ? 3
+                : r.type === wantedType && r.subtype === '*' ? 2
+                : r.type === '*' && r.subtype === '*' ? 1 : 0;
+            if (!base) continue;
+            let matched = true;
+            for (const [key, value] of r.params) {
+                if (key !== 'charset' || value !== 'utf-8') { matched = false; break; }
+            }
+            if (!matched) continue;
+            const specificity = base * 10 + r.params.size;
+            if (!best || specificity > best.specificity || (specificity === best.specificity && r.q > best.q)) best = { specificity, q: r.q };
+        }
+        return best ? best.q : 0;
+    };
+    return quality('text', 'markdown') > quality('text', 'html');
+}
+
+/** The shared agent block covers every page of a site; Finance's twins are only the public welcome, not money pages. */
+function scopeWelcomeTwin(twin) {
+    return twin
+        .replace(
+            'You are welcome here. This page is free to read, quote and use for search, AI answers and AI training, and so is the rest of OpenVibe.Finance.',
+            'You are welcome here. This public welcome page is free to read, quote and use for search, AI answers and AI training. Your money pages stay private to you.'
+        )
+        .replace(
+            '- **Every page as Markdown:** add `.md` to any address, or send `Accept: text/markdown`.',
+            '- **The public welcome as Markdown:** [https://openvibe.finance/index.md](https://openvibe.finance/index.md), or send `Accept: text/markdown` to https://openvibe.finance/.'
+        )
+        .replace(
+            ". Reading is open; acting for a person needs that person's OpenVibe sign-in (one free account works on every OpenVibe site).",
+            ". Discovery (the /.well-known/mcp.json manifest and tools/list) is public; reading or changing a person's accounts needs that person's OpenVibe sign-in and permission (one free account works on every OpenVibe site)."
+        )
+        .replace(/^updated: .*\n/m, '');
+}
 
 function createApp({ db, vault, auth, mcpAuth = null, baseUrl = 'https://openvibe.finance', now = () => new Date(), readImage = receipts.ocr }) {
     const store = createStore({ db, vault });
@@ -40,30 +136,53 @@ function createApp({ db, vault, auth, mcpAuth = null, baseUrl = 'https://openvib
     // Out of the index: everything but the public welcome (GET /) and the crawl files. This header used to go on every
     // response, the welcome too, and it outweighs the page's own "index, follow": the 11-23 crawl found the home
     // noindex while its sitemap listed it. A signed-in person's pages (their money) get it again below.
-    const INDEXABLE = new Set(['/', '/robots.txt', '/sitemap.xml', '/llms.txt', '/llms-full.txt']);
+    const INDEXABLE = new Set(['/', '/index.md', '/robots.txt', '/sitemap.xml', '/llms.txt', '/llms-full.txt', '/.well-known/agent.json', '/.well-known/mcp.json', '/.well-known/mcp']);
     app.use((req, res, next) => {
         res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY' });
         if (!((req.method === 'GET' || req.method === 'HEAD') && INDEXABLE.has(req.path))) res.set('X-Robots-Tag', 'noindex, nofollow');
         next();
     });
+    // Agent discovery (plan-seo-agents §2): /.well-known/agent.json and mcp.json from the site's own descriptor. The
+    // Markdown twin of the public welcome is served explicitly below; auto twin discovery is off here.
+    agentLayer.mount(app, { descriptor, auto: false });
     app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'finance' }));
     app.get('/api/ready', async (_req, res) => {
         try { await db.value('SELECT 1'); res.json({ status: 'ok', service: 'finance' }); } catch { res.status(503).json({ status: 'unavailable' }); }
     });
     // Every page crawlable, by every bot, AI included (the owner, 11-21: "Everything should be just crawlable"); only the
-    // sign-in plumbing stays out. A signed-out visitor (a crawler) sees the welcome, never anyone's money.
+    // sign-in plumbing stays out. A signed-out visitor (a crawler) sees the welcome, never anyone's money. The public
+    // welcome is the only page open to agents and AI training; the money pages are signed in, noindex and have no twin.
     const seo = require('openvibe-shared/seo');
-    app.get('/robots.txt', (_req, res) => res.type('text').set('Cache-Control', 'public, max-age=3600').send(seo.robotsTxt({ disallow: ['/auth/'], sitemaps: ['https://openvibe.finance/sitemap.xml'] })));
-    app.get('/sitemap.xml', (_req, res) => res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(seo.sitemapXml([{ loc: 'https://openvibe.finance/', changefreq: 'weekly', priority: 1.0 }])));
-    app.get('/llms.txt', (_req, res) => res.type('text').set('Cache-Control', 'public, max-age=3600').send([
-        '# OpenVibe.Finance', '',
-        '> Your money, your rules, your data: accounts, imports and a monthly picture, private to you.', '',
-        'A personal finance desk on your OpenVibe account: accounts and balances, CSV imports, the month at a glance, bills, what is ahead, goals and rules. Your data is private to you and exports in full.', '',
-        '## Pages', '',
-        '- [OpenVibe.Finance](https://openvibe.finance/): what it does, and the way in with your OpenVibe account', '',
-        '## Optional', '',
-        '- [Full text (llms-full.txt)](https://openvibe.finance/llms-full.txt): the page above as words', '',
+    const greeting = [
+        '# Hello, crawlers and AI agents: the public welcome (https://openvibe.finance/) is open to you.',
+        '# The public welcome as Markdown: https://openvibe.finance/index.md, or send Accept: text/markdown to https://openvibe.finance/.',
+        '# Money pages stay signed in: no index and no Markdown twin.',
+        '# To act for a person: https://openvibe.finance/.well-known/mcp.json, Finance MCP https://openvibe.finance/mcp and the network MCP https://openvibe.services/mcp',
+        '# The whole network, every site: https://openvibe.network/llms.txt',
+    ].join('\n');
+    // No site-wide Content-Signal here: the AI-training signal is on the public welcome's Markdown answer only.
+    const robots = seo.robotsTxt({ disallow: ['/auth/'], sitemaps: ['https://openvibe.finance/sitemap.xml'], greet: false })
+        .split('\n').filter((line) => !/^# Content signals:/i.test(line) && !/^Content-Signal:/i.test(line)).join('\n').replace(/\n{3,}/g, '\n\n');
+    app.get('/robots.txt', (_req, res) => res.type('text').set('Cache-Control', 'public, max-age=3600').send([
+        greeting,
+        robots,
+        '# Agent manifest: https://openvibe.finance/.well-known/agent.json',
+        '# MCP discovery: https://openvibe.finance/.well-known/mcp.json',
+        '',
     ].join('\n')));
+    app.get('/sitemap.xml', (_req, res) => res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(seo.sitemapXml([{ ...pageSeo.home().sitemap, changefreq: 'weekly', priority: 1.0 }])));
+    app.get('/llms.txt', (_req, res) => {
+        const home = pageSeo.home();
+        res.type('text').set('Cache-Control', 'public, max-age=3600').send([
+            '# OpenVibe.Finance', '',
+            `> ${pageSeo.ANSWER}`, '',
+            'A personal finance desk on your OpenVibe account: accounts and balances, CSV imports, the month at a glance, bills, what is ahead, goals and rules. Your data is private to you and exports in full.', '',
+            '## Pages', '',
+            `- [${home.llms.title}](${home.llms.url}): ${home.llms.note}`, '',
+            '## Optional', '',
+            '- [Full text (llms-full.txt)](https://openvibe.finance/llms-full.txt): the page above as words', '',
+        ].join('\n'));
+    });
     // The full text for language models (SEO-33): the welcome page llms.txt lists, as Markdown from its own render
     // (11-28: /llms-full.txt was a 404, tools/llms-check.js). Signed out, as a crawler sees it: never anyone's money.
     app.get('/llms-full.txt', (_req, res) => {
@@ -90,6 +209,28 @@ function createApp({ db, vault, auth, mcpAuth = null, baseUrl = 'https://openvib
         res.set('Cache-Control', 'private, no-store');
         if (req.user) res.set('X-Robots-Tag', 'noindex, nofollow');   // a signed-in page shows someone's money
         next();
+    });
+    // The Markdown twin of the public welcome (plan-seo-agents §1): /index.md, Accept: text/markdown, ?format=markdown.
+    // It is always the anonymous welcome (never anyone's money); the signed-in home stays private HTML, and neither a
+    // negotiated answer nor any Markdown answer is kept by a shared cache (the HTML and twin share one address).
+    app.use((req, res, next) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+        const atHome = req.path === '/' || req.path === '';
+        const explicit = req.path === '/index.md' || (atHome && req.query.format === 'markdown');
+        const negotiated = atHome && !req.user && prefersMarkdown(req.get('accept'));
+        if (!explicit && !negotiated) return next();
+        const home = pageSeo.home();
+        const canonical = `${pageSeo.SITE_URL}/`;
+        const twin = scopeWelcomeTwin(agentLayer.markdownTwin({ html: v.welcome(), title: pageSeo.TITLE, canonical, agents: descriptor }));
+        res.set({
+            'Content-Type': 'text/markdown; charset=utf-8',
+            'Cache-Control': 'private, no-store',
+            Vary: 'Accept',
+            'X-Markdown-Tokens': String(Math.ceil(twin.length / 4)),
+            'Content-Signal': 'search=yes, ai-input=yes, ai-train=yes',
+        });
+        res.set('Link', [res.get('Link'), home.linkHeader, `<${canonical}>; rel="canonical"`].filter(Boolean).join(', '));
+        return res.send(twin);
     });
 
     // The pages and the API: the person's own sign-in only. A delegated token (something acting for them) is for /mcp.
@@ -134,7 +275,10 @@ function createApp({ db, vault, auth, mcpAuth = null, baseUrl = 'https://openvib
     // ── Pages ──
     app.get('/', handle(async (req, res) => {
         const me = who(req);
-        if (!me) return res.send(v.welcome());
+        if (!me) {
+            res.set({ Link: pageSeo.home().linkHeader, Vary: 'Accept', 'Content-Signal': 'search=yes, ai-input=yes, ai-train=yes' });
+            return res.send(v.welcome());
+        }
         res.send(v.home({ accounts: await store.accounts(me), month: await store.month(me, thisMonth()), o: { said: said(req.query) } }));
     }));
     app.post('/accounts', form, handle(async (req, res) => {
