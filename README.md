@@ -74,6 +74,6 @@ Production: `/opt/openvibe.finance`, unit `openvibe-finance.service` (port 5292)
 License: AGPL-3.0-only.
 
 <!-- versions:start -->
-- openvibe-sdk: v0.239.0
+- openvibe-sdk: v0.240.0
 - openvibe-shared: v4.495.0
 <!-- versions:end -->
