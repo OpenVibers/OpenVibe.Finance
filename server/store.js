@@ -24,6 +24,9 @@
  *   addGoal(owner, { name, target_cents, target_on, account_id, saved_cents }) / setGoalSaved(owner, id, cents) / removeGoal
  *   setDebt(owner, accountId, { apr_bps, payment_cents })   a loan's or card's rate and monthly payment
  *   ahead(owner)                            → { accounts: [{ id, kind, opening_cents, balance_cents }], moves: [{ account_id, month, cents }] }
+ *   connections(owner) / connection(owner, id)  bank connections (read-only consent), open ones first
+ *   connect(owner, { provider, account_id }) / disconnect(owner, id) → { already }
+ *   addConnectionRows(owner, id, rows)      importRows for a connection, only while its consent stands
  *   exportAll(owner)                        → everything, opened (the person's own copy)
  *   removeAll(owner)                        → everything of theirs deleted
  */
@@ -151,7 +154,7 @@ function createStore({ db, vault }) {
         await db.exec('DELETE FROM finance_transactions WHERE id = $1 AND owner = $2', [String(id || ''), owner]);
     }
 
-    async function importRows(owner, accountId, rows) {
+    async function importRows(owner, accountId, rows, { format = 'csv' } = {}) {
         own(owner);
         const acc = await account(owner, accountId);
         if (!acc) fail(404, 'finance.account.not_found', 'No such account of yours.');
@@ -160,7 +163,7 @@ function createStore({ db, vault }) {
         const known = await rules(owner);
         let added = 0;
         await db.tx(async (t) => {
-            await t.exec('INSERT INTO finance_imports (id, owner, account_id, format, rows_read) VALUES ($1, $2, $3, $4, $5)', [importId, owner, acc.id, 'csv', list.length]);
+            await t.exec('INSERT INTO finance_imports (id, owner, account_id, format, rows_read) VALUES ($1, $2, $3, $4, $5)', [importId, owner, acc.id, format, list.length]);
             // The same row twice in one file is two transactions (two coffees on one day); the same file twice is not.
             const seen = new Map();
             for (const input of list) {
@@ -338,6 +341,53 @@ function createStore({ db, vault }) {
         };
     }
 
+    // ── Bank connections (migrations/0006): read-only consent for a connector, per account, until disconnected ──
+    async function connections(owner) {
+        own(owner);
+        return db.many(`SELECT c.id, c.provider, c.account_id, a.name AS account_name, c.scope, c.granted_at, c.last_read_at, c.revoked_at
+            FROM finance_connections c JOIN finance_accounts a ON a.id = c.account_id WHERE c.owner = $1 ORDER BY c.revoked_at IS NOT NULL, c.granted_at DESC, c.id`, [owner]);
+    }
+
+    async function connection(owner, id) {
+        own(owner);
+        return (await connections(owner)).find((c) => c.id === String(id || '')) || null;
+    }
+
+    /** Read-only consent for one connector on one account of the person's. The same again (a double click) is the same one. */
+    async function connect(owner, { provider, account_id }) {
+        own(owner);
+        const acc = await account(owner, account_id);
+        if (!acc) fail(404, 'finance.account.not_found', 'No such account of yours.');
+        await db.exec(`INSERT INTO finance_connections (id, owner, provider, account_id, scope) VALUES ($1, $2, $3, $4, 'read')
+            ON CONFLICT (owner, provider, account_id) WHERE revoked_at IS NULL DO NOTHING`, [newId('con'), owner, String(provider), acc.id]);
+        return db.one('SELECT id FROM finance_connections WHERE owner = $1 AND provider = $2 AND account_id = $3 AND revoked_at IS NULL', [owner, String(provider), acc.id]);
+    }
+
+    /** Take the consent back. → { already } (disconnecting twice is fine); someone else's is not found. */
+    async function disconnect(owner, id) {
+        own(owner);
+        const n = await db.exec('UPDATE finance_connections SET revoked_at = now() WHERE id = $1 AND owner = $2 AND revoked_at IS NULL', [String(id || ''), owner]);
+        if (n) return { already: false };
+        if (!(await db.maybe('SELECT 1 FROM finance_connections WHERE id = $1 AND owner = $2', [String(id || ''), owner]))) fail(404, 'finance.connection.not_found', 'No such connection of yours.');
+        return { already: true };
+    }
+
+    /**
+     * What a connector read, added to the connection's account, only if the consent still stands at the moment of the
+     * write: the row is locked, so a disconnect that lands while the connector was reading wins and nothing is added.
+     */
+    async function addConnectionRows(owner, id, rows) {
+        own(owner);
+        return db.tx(async (t) => {
+            const c = await t.maybe('SELECT account_id, revoked_at FROM finance_connections WHERE id = $1 AND owner = $2 FOR UPDATE', [String(id || ''), owner]);
+            if (!c) fail(404, 'finance.connection.not_found', 'No such connection of yours.');
+            if (c.revoked_at) fail(409, 'finance.connection.revoked', 'This connection is disconnected: nothing was read.');
+            const out = await importRows(owner, c.account_id, rows, { format: 'connector' });
+            await t.exec('UPDATE finance_connections SET last_read_at = now() WHERE id = $1', [String(id)]);
+            return out;
+        });
+    }
+
     async function exportAll(owner) {
         own(owner);
         const accs = await db.many('SELECT id, name, kind, currency, opening_cents, apr_bps, payment_cents, created_at, archived_at FROM finance_accounts WHERE owner = $1 ORDER BY created_at', [owner]);
@@ -349,6 +399,7 @@ function createStore({ db, vault }) {
             rules: (await rules(owner)).map((r) => ({ match: r.match, category: r.category })),
             budgets: await budgets(owner),
             goals: (await goals(owner)).map(({ have_cents, ...g }) => g),
+            connections: (await connections(owner)).map(({ account_name, ...c }) => c),
         };
     }
 
@@ -360,11 +411,12 @@ function createStore({ db, vault }) {
             await t.exec('DELETE FROM finance_rules WHERE owner = $1', [owner]);
             await t.exec('DELETE FROM finance_budgets WHERE owner = $1', [owner]);
             await t.exec('DELETE FROM finance_goals WHERE owner = $1', [owner]);
+            await t.exec('DELETE FROM finance_connections WHERE owner = $1', [owner]);
             await t.exec('DELETE FROM finance_accounts WHERE owner = $1', [owner]);
         });
     }
 
-    return { recent, accounts, account, addAccount, removeAccount, transactions, addTransaction, setCategory, removeTransaction, importRows, month, rules, addRule, removeRule, applyRules, budgets, setBudget, goals, addGoal, setGoalSaved, removeGoal, setDebt, ahead, exportAll, removeAll };
+    return { recent, accounts, account, addAccount, removeAccount, transactions, addTransaction, setCategory, removeTransaction, importRows, month, rules, addRule, removeRule, applyRules, budgets, setBudget, goals, addGoal, setGoalSaved, removeGoal, setDebt, ahead, connections, connection, connect, disconnect, addConnectionRows, exportAll, removeAll };
 }
 
 module.exports = { createStore, FinanceError, KINDS, CATEGORIES, matchable };

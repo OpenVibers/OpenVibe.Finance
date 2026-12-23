@@ -108,7 +108,7 @@ ${accounts.length ? `<section class="fin-month-card" aria-label="${esc(monthName
 <p><button class="fin-btn fin-btn--primary" type="submit">Add the account</button></p>
 </form></details>
 ${accounts.length ? expertsSection() : ''}
-<p class="fin-foot"><a href="/ahead">Net worth and what if</a> · <a href="/goals">Goals and debt</a> · <a href="/bills">Recurring bills</a> · <a href="/rules">Your category rules</a> · <a href="/data">Your data: download or delete everything</a></p>` });
+<p class="fin-foot"><a href="/ahead">Net worth and what if</a> · <a href="/goals">Goals and debt</a> · <a href="/bills">Recurring bills</a> · <a href="/rules">Your category rules</a> · ${o.connect ? '<a href="/connections">Bank connections</a> · ' : ''}<a href="/data">Your data: download or delete everything</a></p>` });
 }
 
 const CADENCE_WORDS = { weekly: 'Every week', 'every two weeks': 'Every two weeks', monthly: 'Every month', quarterly: 'Every three months', yearly: 'Every year' };
@@ -418,6 +418,33 @@ ${without.length ? `<section class="fin-sec">${withBudget.length ? '<h2>Everythi
 <p class="fin-note">Transfers between your own accounts are left out. Amounts in other currencies are added as they are.</p>` });
 }
 
+const when = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+/** Bank connections (plan new 28): what each may do (read only), its state said as it is, and a way to take it back. */
+function connectionsPage({ connector, connections, accounts, o = {} }) {
+    const state = (c) => {
+        if (c.revoked_at) return `Disconnected ${esc(when(c.revoked_at))}. Nothing more is read. What it read stays on the account until you remove it.`;
+        if (!connector || connector.id !== c.provider) return 'Connected, but not reading: bank connections are off here now. Disconnect to take back your consent.';
+        return `Connected ${esc(when(c.granted_at))}. Reads only. ${c.last_read_at ? `Last read ${esc(when(c.last_read_at))}.` : 'Not read yet.'}`;
+    };
+    const row = (c) => `<li class="fin-conn"><span class="fin-rule-what"><b>${esc(c.account_name)}</b><span>${esc(c.provider === (connector && connector.id) ? connector.name : c.provider)}</span><span>${state(c)}</span></span>
+${c.revoked_at ? '' : `<span class="fin-conn-tools">${connector && connector.id === c.provider ? `<form method="post" action="/connections/${esc(c.id)}/read"><button class="fin-btn" type="submit">Read now</button></form>` : ''}
+<form method="post" action="/connections/${esc(c.id)}/disconnect"><button class="fin-btn fin-btn--danger" type="submit">Disconnect</button></form></span>`}</li>`;
+    const picks = accounts.map((a, i) => `<label class="fin-chip"><input type="radio" name="account" value="${esc(a.id)}"${i === 0 ? ' checked' : ''} required><span>${esc(a.name)}</span></label>`).join('');
+    return page({
+        title: 'Bank connections', path: '/connections', body: `
+<header class="fin-head"><p class="fin-crumb"><a href="/">Your money</a></p><h1>Bank connections</h1></header>
+${notice(o)}
+<p class="fin-note">A connection only reads an account's transactions, for you alone. It can never pay, move money, invest, or share your history with anyone.</p>
+${connections.length ? `<ul class="fin-rules fin-conns">${connections.map(row).join('')}</ul>` : ''}
+${!connector ? `<p class="fin-empty">Bank connections are not available here. Import your bank's download (CSV, OFX, QFX or a PDF statement) on an account instead.</p>`
+        : !accounts.length ? '<p class="fin-empty">Add an account on <a href="/">Your money</a> first.</p>'
+            : `<section class="fin-sec"><h2>Connect ${esc(connector.name)}</h2>
+<form class="fin-form" method="post" action="/connections"><fieldset class="fin-chips"><legend>Account</legend>${picks}</fieldset>
+<label class="fin-check"><input type="checkbox" name="allow" value="yes" required><span>Let it read this account's transactions until I disconnect</span></label>
+<p><button class="fin-btn fin-btn--primary" type="submit">Connect</button></p></form></section>`}` });
+}
+
 function dataPage({ o = {} }) {
     return page({
         title: 'Your data', path: '/data', body: `
@@ -430,4 +457,4 @@ ${notice(o)}
 <p><button class="fin-btn fin-btn--danger" type="submit">Delete everything</button></p></form></section>` });
 }
 
-module.exports = { page, welcome, home, accountPage, monthPage, dataPage, rulesPage, billsPage, goalsPage, aheadPage, statementPreview, receiptPreview, lineChart, money, esc, monthName };
+module.exports = { page, welcome, home, accountPage, monthPage, dataPage, connectionsPage, rulesPage, billsPage, goalsPage, aheadPage, statementPreview, receiptPreview, lineChart, money, esc, monthName };
