@@ -281,7 +281,10 @@ function createApp({ db, vault, auth, mcpAuth = null, baseUrl = 'https://openvib
             res.set({ Link: pageSeo.home().linkHeader, Vary: 'Accept', 'Content-Signal': 'search=yes, ai-input=yes, ai-train=yes' });
             return res.send(v.welcome());
         }
-        res.send(v.home({ accounts: await store.accounts(me), month: await store.month(me, thisMonth()), o: { said: said(req.query), connect: Boolean(connector) } }));
+        // Bank connections are offered while a connector is on, and stay linked while the person has a consent open even
+        // when they are off, so the way to take it back (Disconnect) is always in reach.
+        const connect = Boolean(connector) || (await store.connections(me)).some((c) => !c.revoked_at);
+        res.send(v.home({ accounts: await store.accounts(me), month: await store.month(me, thisMonth()), o: { said: said(req.query), connect } }));
     }));
     app.post('/accounts', form, handle(async (req, res) => {
         const me = who(req);

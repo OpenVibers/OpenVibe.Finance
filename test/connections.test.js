@@ -129,6 +129,9 @@ const SAME = { 'sec-fetch-site': 'same-origin' };
         await check('switched off with one still open: said truthfully, nothing read, disconnect still works', async () => {
             const page = await off('/connections', { as: ADA });
             assert.match(page.text, /Connected, but not reading: bank connections are off here now/);
+            // The way to take the consent back stays in reach: the home page links it while one is open, even when off.
+            assert.match((await off('/', { as: ADA })).text, /href="\/connections">Bank connections</, 'an open consent keeps its link home');
+            assert.doesNotMatch((await off('/', { as: BO })).text, /href="\/connections"/, 'nobody else is offered it');
             assert.doesNotMatch(page.text, new RegExp(`/connections/${con}/read`));
             assert.strictEqual((await off(`/connections/${con}/read`, { as: ADA, method: 'POST' })).status, 409);
             assert.strictEqual((await off(`/connections/${con}/disconnect`, { as: ADA, method: 'POST' })).location, '/connections?disconnected=1');
