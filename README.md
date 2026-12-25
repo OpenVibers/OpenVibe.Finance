@@ -75,5 +75,5 @@ License: AGPL-3.0-only.
 
 <!-- versions:start -->
 - openvibe-sdk: v0.248.0
-- openvibe-shared: v4.523.0
+- openvibe-shared: v4.524.0
 <!-- versions:end -->
