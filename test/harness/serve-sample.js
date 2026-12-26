@@ -55,6 +55,8 @@ const ADA = 'usr_01JCZ3NDEKTSV4RRFFQ69G5FAW';
     await store.addGoal(ADA, { name: 'Trip to Lisbon', target_cents: 150000, saved_cents: 40000 });
     await store.setDebt(ADA, card.id, { apr_bps: 2499, payment_cents: 15000 });
     const auth = { router: (express) => express.Router(), optionalAuth: () => (req, _res, next) => { if (!req.get('x-guest')) req.user = { subject_id: ADA }; next(); } };
-    const app = createApp({ db, vault, auth, baseUrl: 'http://127.0.0.1', now: () => new Date('2026-11-18T12:00:00Z') });
+    // Bank connections with the made-up fixture (off everywhere else unless FINANCE_CONNECTOR=fixture, never in production).
+    const connector = require('../../server/connector').connectorFrom({ FINANCE_CONNECTOR: 'fixture' });
+    const app = createApp({ db, vault, auth, connector, baseUrl: 'http://127.0.0.1', now: () => new Date('2026-11-18T12:00:00Z') });
     const server = app.listen(Number(process.argv[2] || 0), '127.0.0.1', () => console.log(`port ${server.address().port} account ${checking.id}`));
 })().catch((e) => { console.error(e); process.exit(1); });

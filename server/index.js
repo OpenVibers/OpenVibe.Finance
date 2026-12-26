@@ -30,7 +30,9 @@ async function main() {
     // POST /mcp only: also a delegated person token naming finance (SDK 0.187; Network's Connect mints it per call).
     const mcpAuth = auth ? sso({ delegated: true }) : null;
     if (!auth) console.warn('[finance] no OAuth client: sign-in is off');
-    const server = createApp({ db, vault, auth, mcpAuth, baseUrl }).listen(port, '127.0.0.1', () => console.log(`[finance] listening on 127.0.0.1:${port}`));
+    // Bank connections stay off unless FINANCE_CONNECTOR names one, and the made-up fixture never runs in production.
+    const connector = require('./connector').connectorFrom(env);
+    const server = createApp({ db, vault, auth, mcpAuth, baseUrl, connector }).listen(port, '127.0.0.1', () => console.log(`[finance] listening on 127.0.0.1:${port}`));
     process.on('SIGTERM', () => server.close(async () => { try { await db.close(); } finally { process.exit(0); } }));
 }
 

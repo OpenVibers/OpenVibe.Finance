@@ -212,3 +212,10 @@ html[data-ov-motion="off"] .fin-pick input, html[data-ov-motion="off"] .fin-pick
 .fin-receipt.is-busy .fin-receipt-said { color: var(--text-primary, #e8ecf3); animation: fin-pulse 1.2s ease-in-out infinite; }
 html[data-ov-motion="off"] .fin-receipt.is-busy .fin-receipt-said { animation: none; }
 @keyframes fin-pulse { 50% { opacity: .55; } }
+/* Bank connections: what it is above, its buttons below on a phone, beside it on a wide screen. */
+.fin-conns { margin-bottom: 18px; }
+.fin-rules li.fin-conn { flex-wrap: wrap; align-items: flex-start; }
+.fin-conn .fin-rule-what { flex: 1 1 240px; }
+.fin-conn .fin-rule-what b { white-space: normal; }
+.fin-conn-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.fin-conn-tools form { margin: 0; }

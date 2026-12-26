@@ -123,7 +123,7 @@ function scopeWelcomeTwin(twin) {
         .replace(/^updated: .*\n/m, '');
 }
 
-function createApp({ db, vault, auth, mcpAuth = null, baseUrl = 'https://openvibe.finance', now = () => new Date(), readImage = receipts.ocr }) {
+function createApp({ db, vault, auth, mcpAuth = null, baseUrl = 'https://openvibe.finance', now = () => new Date(), readImage = receipts.ocr, connector = null }) {
     const store = createStore({ db, vault });
     const app = express();
     app.disable('x-powered-by');
@@ -265,6 +265,8 @@ function createApp({ db, vault, auth, mcpAuth = null, baseUrl = 'https://openvib
         if (q.added) return 'Added.';
         if (q.removed) return 'Rule removed. What it categorised stays as it is.';
         if (q.deleted) return 'Everything is deleted.';
+        if (q.connected) return 'Connected. It only reads; nothing here moves money.';
+        if (q.disconnected) return 'Disconnected. Nothing more is read.';
         if (q.gone) return 'Account removed, with its transactions.';
         if (q.unsure) return 'Tick the box to say you are sure.';
         return '';
@@ -279,7 +281,10 @@ function createApp({ db, vault, auth, mcpAuth = null, baseUrl = 'https://openvib
             res.set({ Link: pageSeo.home().linkHeader, Vary: 'Accept', 'Content-Signal': 'search=yes, ai-input=yes, ai-train=yes' });
             return res.send(v.welcome());
         }
-        res.send(v.home({ accounts: await store.accounts(me), month: await store.month(me, thisMonth()), o: { said: said(req.query) } }));
+        // Bank connections are offered while a connector is on, and stay linked while the person has a consent open even
+        // when they are off, so the way to take it back (Disconnect) is always in reach.
+        const connect = Boolean(connector) || (await store.connections(me)).some((c) => !c.revoked_at);
+        res.send(v.home({ accounts: await store.accounts(me), month: await store.month(me, thisMonth()), o: { said: said(req.query), connect } }));
     }));
     app.post('/accounts', form, handle(async (req, res) => {
         const me = who(req);
@@ -501,6 +506,36 @@ function createApp({ db, vault, auth, mcpAuth = null, baseUrl = 'https://openvib
         await store.setBudget(me, req.body.category, cents == null ? null : Math.abs(cents));
         const back = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(req.body.back || '')) ? String(req.body.back) : thisMonth();
         res.redirect(303, `/month?m=${back}&${cents ? 'budgeted' : 'unbudgeted'}=1`);
+    }));
+    // Bank connections (plan new 28): read-only consent for the connector, off unless one is given (server/connector.js;
+    // only an inert fixture so far). Pages only, with the person's own sign-in: never the API, /mcp or a delegated token.
+    // Disconnecting works even when connections are off; reading checks the consent again at the write.
+    const unavailable = () => new FinanceError(409, 'finance.connection.unavailable', 'Bank connections are not available here. Import your bank\'s download on an account instead.');
+    app.get('/connections', handle(async (req, res) => {
+        const me = who(req);
+        if (!me) return signIn(req, res);
+        res.send(v.connectionsPage({ connector, connections: await store.connections(me), accounts: await store.accounts(me), o: { said: said(req.query) } }));
+    }));
+    app.post('/connections', ...writer(async (me, req, res) => {
+        if (!connector) throw unavailable();
+        if (req.body.allow !== 'yes') return res.redirect(303, '/connections?unsure=1');
+        await store.connect(me, { provider: connector.id, account_id: req.body.account });
+        res.redirect(303, '/connections?connected=1');
+    }));
+    app.post('/connections/:id/read', ...writer(async (me, req, res) => {
+        const c = await store.connection(me, req.params.id);
+        if (!c) throw new FinanceError(404, 'finance.connection.not_found', 'No such connection of yours.');
+        if (c.revoked_at) throw new FinanceError(409, 'finance.connection.revoked', 'This connection is disconnected: nothing was read.');
+        if (!connector || connector.id !== c.provider) throw unavailable();
+        let rows;
+        try { rows = await connector.read({ today: now().toISOString().slice(0, 10) }); } catch { rows = null; }
+        if (!Array.isArray(rows)) throw new FinanceError(502, 'finance.connection.no_answer', 'The bank did not answer. Nothing was read; try again later.');
+        const out = await store.addConnectionRows(me, c.id, rows);
+        res.redirect(303, `/connections?imported=${out.added},${out.skipped}`);
+    }));
+    app.post('/connections/:id/disconnect', ...writer(async (me, req, res) => {
+        await store.disconnect(me, req.params.id);
+        res.redirect(303, '/connections?disconnected=1');
     }));
     app.get('/data', handle(async (req, res) => {
         if (!who(req)) return signIn(req, res);
